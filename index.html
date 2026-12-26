@@ -58,7 +58,7 @@ button:focus-visible{outline:3px solid #f5c33b;outline-offset:2px}
 <div id="data" hidden style="display:flex;flex-direction:column;flex:1">
 <p class="old" id="old" hidden></p>
 <ul class="tips" id="tips"></ul>
-<h2>Por hora</h2>
+<div class="pick"><h2>Por hora</h2><div class="seg" id="seg" role="group" aria-label="Tipo de gráfico"><button type="button" id="ver-barras" data-v="barras">Barras</button><button type="button" id="ver-dial" data-v="dial">Dial</button></div></div>
 <style>
 .bars{display:flex;gap:4px;margin:0 20px;height:clamp(130px,17vh,230px);flex:1 0 auto;max-height:260px}
 .bars div{flex:1;display:flex;flex-direction:column;justify-content:flex-end;text-align:center;font-size:14px;line-height:1.4}
@@ -71,9 +71,28 @@ button:focus-visible{outline:3px solid #f5c33b;outline-offset:2px}
 @media (max-height:820px){.hero{height:190px}.max{font-size:60px}.tips{padding:7px 14px}.tips li{padding:4px 0;font-size:15px;gap:11px}.bars{height:118px}h2{margin:10px 20px 3px}.days p{padding:4px 0}main{padding-bottom:8px}.level{padding-bottom:10px;font-size:20px}.top{padding-top:14px}}
 .days b{font-weight:400}.days strong{font-weight:600}
 </style>
+<style>
+.pick{display:flex;align-items:center;justify-content:space-between;margin:12px 20px 6px;flex:none}.pick h2{margin:0}
+.seg{display:flex;background:#174f86;border-radius:11px;padding:3px}
+.seg button{font:600 14px/1 system-ui,Roboto,sans-serif;color:#fff;background:none;border:0;border-radius:8px;min-height:32px;padding:0 16px}
+.seg button[aria-pressed=true]{background:#fff;color:#0d3a66}
+.view{flex:1;display:flex;flex-direction:column}
+.dialbox{display:none}
+.view[data-v=dial]{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:18px;align-items:center;margin:4px 20px 0}
+.view[data-v=dial] .bars{display:none}.view[data-v=dial] .dialbox{display:block}
+.view[data-v=dial] h2{margin:0 0 6px}.view[data-v=dial] .days{margin:0;display:block}.view[data-v=dial] .days b{display:none}.view[data-v=dial] .days p{padding:9px 0}
+.dialbox{position:relative;width:100%;max-width:330px;aspect-ratio:1;margin:0 auto;border-radius:50%;background:#8fc0ea59;filter:drop-shadow(0 6px 14px #0a2a4a80)}
+.face{position:absolute;inset:4.2%;border-radius:50%}
+.dialbox svg{position:absolute;inset:0;width:100%;height:100%;display:block}
+@media (max-height:820px){.pick{margin:7px 20px 2px}.seg button{min-height:28px;font-size:13px;padding:0 13px}.view[data-v=dial]{gap:14px}.view[data-v=dial] .days p{padding:5px 0;font-size:15px}.view:not([data-v=dial]) .bars{height:108px}.view:not([data-v=dial]) h2{margin:6px 20px 2px}}
+@media (max-width:420px){.view[data-v=dial]{grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);margin-inline:16px}}
+</style>
+<div class="view" id="view" data-v="barras">
 <div class="bars" id="bars" role="img"></div>
-<h2>Próximos días</h2>
-<div class="days" id="days"></div>
+<div class="dialbox" id="dialbox" role="img"><div class="face" id="face"></div><svg id="dial" viewBox="0 0 300 300" aria-hidden="true"></svg></div>
+<div><h2>Próximos días</h2>
+<div class="days" id="days"></div></div>
+</div>
 </div>
 </main>
 <script>
@@ -120,6 +139,31 @@ const shape = saved => {   // hoy, o mañana cuando hoy ya no queda radiación
 const stored = p => { try { const x = JSON.parse(store.get("uv-" + p.id)); return x && x.list && x.list.length ? x : null; } catch (e) { return null; } };
 let saved = stored(PLACE);
 
+// El dial es una cara de reloj de 7 a 19 h: la aguja cae donde iría la de un reloj común. El color cambia de a poco con el UV.
+const RAMP = [[0, 0x4d, 0xb5, 0x8c], [2, 0x7f, 0xba, 0x6c], [4, 0xf5, 0xc3, 0x3b], [6.5, 0xf5, 0x8a, 0x2e], [9, 0xe2, 0x50, 0x3f], [11.5, 0xb6, 0x67, 0xd9], [16, 0x9a, 0x55, 0xd0]];
+const tint = uv => { const i = Math.max(1, RAMP.findIndex(x => x[0] >= uv)), a = RAMP[i - 1], b = RAMP[i] || a, t = Math.min(1, Math.max(0, (uv - a[0]) / (b[0] - a[0] || 1))); return "rgb(" + [1, 2, 3].map(k => Math.round(a[k] + (b[k] - a[k]) * t)).join() + ")"; };
+const OPEN = 7, CLOSE = 19;
+const drawDial = (data, live) => {
+  const uvAt = h => { const i = Math.floor(h), t = h - i, v = k => data.hours[k - FIRST] || 0; return v(i) * (1 - t) + v(i + 1) * t; }, stops = [];
+  for (let q = 0; q <= 48; q++) stops.push(tint(uvAt(OPEN + q / 4)) + " " + (q * 7.5) + "deg");
+  $("face").style.background = "conic-gradient(from 210deg," + stops.join() + ")";
+  const NS = "http://www.w3.org/2000/svg", out = [], add = (t, o, x) => { const e = document.createElementNS(NS, t); for (const k in o) e.setAttribute(k, o[k]); if (x != null) e.textContent = x; out.push(e); };
+  const at = (h, r) => { const a = (h * 30 - 90) * Math.PI / 180; return [150 + r * Math.cos(a), 150 + r * Math.sin(a)]; };
+  const line = (h, r1, r2, o) => { const [x1, y1] = at(h, r1), [x2, y2] = at(h, r2); add("line", { x1, y1, x2, y2, "stroke-linecap": "round", ...o }); };
+  const text = (x, y, t, size, w, fill) => add("text", { x, y, "text-anchor": "middle", "dominant-baseline": "central", "font-size": size, "font-weight": w, fill }, t);
+  line(OPEN, 76, 137, { stroke: "#1d62a0", "stroke-width": 5, "stroke-linecap": "butt" });
+  for (let h = OPEN + .5; h < CLOSE; h += .5) line(h, h % 1 ? 133 : 129, 136, { stroke: "#fff", "stroke-width": h % 1 ? 1.5 : 3, opacity: h % 1 ? .75 : 1 });
+  for (let h = OPEN + 1; h < CLOSE; h++) { const [x, y] = at(h, 111), big = h % 3 === 0; text(x, y, h, big ? 23 : 16, big ? 800 : 600, "#0d1626"); }
+  add("circle", { cx: 150, cy: 150, r: 80, fill: "#0d1626" });
+  const now = local(), min = new Date().getMinutes(), clock = now.hour + min / 60, n = live ? data.hours[now.hour - FIRST] || 0 : Math.max(...data.hours);
+  if (live && clock >= OPEN && clock <= CLOSE) { line(clock, 86, 138, { stroke: "#0d1626", "stroke-width": 8 }); line(clock, 86, 138, { stroke: "#fff", "stroke-width": 4 }); }
+  text(150, 108, live ? now.hour + ":" + String(min).padStart(2, "0") : "Máximo", 21, 700, "#fff");
+  const word = document.createElementNS(NS, "text"), part = (t, size, w, dx) => { const e = document.createElementNS(NS, "tspan"); e.textContent = t; e.setAttribute("font-size", size); e.setAttribute("font-weight", w); if (dx) e.setAttribute("dx", dx); word.append(e); };
+  word.setAttribute("x", 150); word.setAttribute("y", 170); word.setAttribute("text-anchor", "middle"); word.setAttribute("fill", tint(n)); part("UV", 27, 700); part(n, 54, 800, 6); out.push(word); text(150, 193, LEVELS[levelOf(n)], 19, 600, "#fff");
+  $("dial").replaceChildren(...out); $("dialbox").setAttribute("aria-label", "Reloj del UV. " + (live ? "Ahora " : "Máximo ") + n + ", " + LEVELS[levelOf(n)]);
+};
+const show = v => { $("view").dataset.v = v; store.set("uv-vista", v); for (const b of $("seg").children) b.setAttribute("aria-pressed", b.dataset.v === v); };
+
 const draw = () => {
   const data = saved && shape(saved);
   $("name").textContent = PLACE.name;
@@ -141,6 +185,7 @@ const draw = () => {
   const hours = data.hours.map((n, i) => ({ n, h: FIRST + i })).filter(x => x.n >= 1), top = Math.max(max, 6);
   $("bars").setAttribute("aria-label", "UV por hora: " + hours.map(x => x.h + " h, " + x.n).join("; "));
   $("bars").replaceChildren(...hours.map(x => { const col = el("div", null, diff === 0 && x.h === hour ? "now" : ""), bar = el("i"); bar.style.cssText = "height:calc((100% - 42px)*" + Math.max(.04, x.n / top).toFixed(3) + ");background:" + COLORS[levelOf(x.n)]; col.append(el("span", x.n), bar, el("span", x.h)); return col; }));
+  drawDial(data, diff === 0);
   $("days").replaceChildren(...data.days.map((n, i) => { const row = el("p"), right = el("span"); right.append(dot(levelOf(n)), el("b", LEVELS[levelOf(n)]), el("strong", n)); row.append(el("span", name(data.day + 1 + i)), right); return row; }));
 };
 const update = async () => {
@@ -158,6 +203,9 @@ document.addEventListener("visibilitychange", () => { if (!document.hidden) upda
 const app = matchMedia("(display-mode: standalone), (display-mode: fullscreen)"), showFull = () => { $("full").hidden = !document.fullscreenEnabled || app.matches || !!document.fullscreenElement; };
 $("full").addEventListener("click", () => document.documentElement.requestFullscreen({ navigationUI: "hide" }).catch(() => {}));
 document.addEventListener("fullscreenchange", showFull); showFull();
+for (const b of $("seg").children) b.addEventListener("click", () => show(b.dataset.v));
+show(store.get("uv-vista") === "dial" ? "dial" : "barras");
+setInterval(() => { if (!document.hidden) draw(); }, 6e4);
 choose(PLACE);
 }
 </script>
