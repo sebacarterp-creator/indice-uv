@@ -151,13 +151,13 @@ const drawDial = (data, live) => {
   const at = (h, r) => { const a = (h * 30 - 90) * Math.PI / 180; return [150 + r * Math.cos(a), 150 + r * Math.sin(a)]; };
   const line = (h, r1, r2, o) => { const [x1, y1] = at(h, r1), [x2, y2] = at(h, r2); add("line", { x1, y1, x2, y2, "stroke-linecap": "round", ...o }); };
   const text = (x, y, t, size, w, fill) => add("text", { x, y, "text-anchor": "middle", "dominant-baseline": "central", "font-size": size, "font-weight": w, fill }, t);
-  line(OPEN, 76, 137, { stroke: "#1d62a0", "stroke-width": 5, "stroke-linecap": "butt" });
+  for (const [a, b] of [[76, 99], [123, 137]]) line(OPEN, a, b, { stroke: "#1d62a0", "stroke-width": 5, "stroke-linecap": "butt" });
   for (let h = OPEN + .5; h < CLOSE; h += .5) line(h, h % 1 ? 133 : 129, 136, { stroke: "#fff", "stroke-width": h % 1 ? 1.5 : 3, opacity: h % 1 ? .75 : 1 });
-  for (let h = OPEN + 1; h < CLOSE; h++) { const [x, y] = at(h, 111), big = h % 3 === 0; text(x, y, h, big ? 23 : 16, big ? 800 : 600, "#0d1626"); }
+  for (let h = OPEN; h < CLOSE; h++) { const [x, y] = at(h, 111), big = h % 3 === 0; text(x, y, h % 12 || 12, big ? 23 : 16, big ? 800 : 600, "#0d1626"); }
   add("circle", { cx: 150, cy: 150, r: 80, fill: "#0d1626" });
   const now = local(), min = new Date().getMinutes(), clock = now.hour + min / 60, n = live ? data.hours[now.hour - FIRST] || 0 : Math.max(...data.hours);
   if (live && clock >= OPEN && clock <= CLOSE) { line(clock, 86, 138, { stroke: "#0d1626", "stroke-width": 8 }); line(clock, 86, 138, { stroke: "#fff", "stroke-width": 4 }); }
-  text(150, 108, live ? now.hour + ":" + String(min).padStart(2, "0") : "Máximo", 21, 700, "#fff");
+  text(150, 108, live ? (now.hour % 12 || 12) + ":" + String(min).padStart(2, "0") + (now.hour < 12 ? " a. m." : " p. m.") : "Máximo", 19, 700, "#fff");
   const word = document.createElementNS(NS, "text"), part = (t, size, w, dx) => { const e = document.createElementNS(NS, "tspan"); e.textContent = t; e.setAttribute("font-size", size); e.setAttribute("font-weight", w); if (dx) e.setAttribute("dx", dx); word.append(e); };
   word.setAttribute("x", 150); word.setAttribute("y", 170); word.setAttribute("text-anchor", "middle"); word.setAttribute("fill", tint(n)); part("UV", 27, 700); part(n, 54, 800, 6); out.push(word); text(150, 193, LEVELS[levelOf(n)], 19, 600, "#fff");
   $("dial").replaceChildren(...out); $("dialbox").setAttribute("aria-label", "Reloj del UV. " + (live ? "Ahora " : "Máximo ") + n + ", " + LEVELS[levelOf(n)]);
