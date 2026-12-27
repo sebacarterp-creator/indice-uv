@@ -94,6 +94,15 @@ button:focus-visible{outline:3px solid #f5c33b;outline-offset:2px}
 <div class="days" id="days"></div></div>
 </div>
 </div>
+<footer class="src"><a id="fuente" target="_blank" rel="noopener"></a><a id="dmc" target="_blank" rel="noopener"></a></footer>
+<style>
+.src{margin:auto 20px 0;padding-top:6px;display:flex;justify-content:space-between;gap:12px;flex:none}
+.src a{color:var(--soft);font-size:12px;line-height:32px;white-space:nowrap;text-underline-offset:3px}
+main{padding-bottom:4px}
+@media (max-height:1000px){.src{padding-top:0}.src a{line-height:24px}.pick{margin-top:8px}.view:not([data-v=dial]) .bars{height:132px}.view h2{margin-top:8px}.view .days p{padding-block:5px}}
+@media (max-height:820px){.src{padding-top:0}.src a{line-height:26px;font-size:11.5px}main{padding-bottom:0}.view:not([data-v=dial]) .bars{height:108px}.pick{margin-top:7px}.view .days p{padding-block:4px}}
+@media (max-width:420px){.src{gap:8px}.src a{font-size:11px;letter-spacing:-.1px}}
+</style>
 </main>
 <script>
 {
@@ -116,7 +125,7 @@ const dayName = d => { const s = new Intl.DateTimeFormat("es-CL", { timeZone: "U
 const h12 = (h, min = "") => (h % 12 || 12) + min + (h % 24 < 12 ? "\u00a0a.\u00a0m." : "\u00a0p.\u00a0m.");   // siempre en 12 horas
 const fullDate = d => { const s = new Intl.DateTimeFormat("es-CL", { timeZone: "UTC", weekday: "long", day: "numeric", month: "long" }).format(new Date(d * 864e5)).replace(",", ""); return s[0].toUpperCase() + s.slice(1); };
 
-// Los datos vienen de CurrentUVIndex y, si falla y no hay nada guardado, de Open-Meteo. La última descarga queda guardada en el teléfono.
+// Los datos vienen de CurrentUVIndex (NOAA) y, si falla y no hay nada guardado, de Copernicus (CAMS) a través de Open-Meteo. La última descarga queda guardada en el teléfono.
 const PLACES = [{ id: "caletones", name: "Caletones", lat: "-34.11", lon: "-70.45" }, { id: "colon", name: "Colón", lat: "-34.09", lon: "-70.45" }, { id: "sewell", name: "Sewell", lat: "-34.08", lon: "-70.38" }, { id: "rancagua", name: "Rancagua", lat: "-34.17", lon: "-70.74" }];
 const store = { get: k => { try { return localStorage.getItem(k); } catch (e) { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} } };
 const find = id => PLACES.find(p => p.id === id);
@@ -127,7 +136,7 @@ const download = async (old, PLACE) => {
   try { const d = await get("https://currentuvindex.com/api/v1/uvi?latitude=" + PLACE.lat + "&longitude=" + PLACE.lon), l = clean([...(d.history || []), d.now, ...d.forecast].map(h => [Date.parse(h.time), h.uvi]));
     return { at: Date.now(), main: true, list: [...(old && old.main ? old.list.filter(x => x[0] < l[0][0] && x[0] > Date.now() - 864e5) : []), ...l] }; }   // la fuente trae unas 7 h hacia atrás: la mañana se conserva
   catch (e) { if (old && old.main && Date.now() - old.at < 864e5) return old;
-    const d = await get("https://api.open-meteo.com/v1/forecast?latitude=" + PLACE.lat + "&longitude=" + PLACE.lon + "&hourly=uv_index&forecast_days=7&timezone=America%2FSantiago&timeformat=unixtime"); return { at: Date.now(), main: false, list: clean(d.hourly.time.map((t, i) => [t * 1000, d.hourly.uv_index[i]])) }; }
+    const d = await get("https://air-quality-api.open-meteo.com/v1/air-quality?latitude=" + PLACE.lat + "&longitude=" + PLACE.lon + "&hourly=uv_index&forecast_days=5&timezone=America%2FSantiago&timeformat=unixtime"); return { at: Date.now(), main: false, list: clean(d.hourly.time.map((t, i) => [t * 1000, d.hourly.uv_index[i]])) }; }
 };
 const FMT = new Intl.DateTimeFormat("en-US", { timeZone: ZONE, year: "numeric", month: "numeric", day: "numeric", hour: "2-digit", hourCycle: "h23" });
 const shape = saved => {   // hoy, o mañana cuando hoy ya no queda radiación
@@ -166,6 +175,9 @@ const drawDial = (data, live) => {
 const show = v => { $("view").dataset.v = v; store.set("uv-vista", v); for (const b of $("seg").children) b.setAttribute("aria-pressed", b.dataset.v === v); };
 
 const draw = () => {
+  const now = local(), main = !saved || saved.main, d = new Date((now.day - (now.hour < 15 ? 1 : 0)) * 864e5).toISOString().slice(0, 10).replace(/-/g, "/");
+  $("fuente").textContent = "Pronóstico: " + (main ? "CurrentUVIndex (NOAA)" : "Copernicus / Open-Meteo"); $("fuente").href = main ? "https://currentuvindex.com" : "https://open-meteo.com/en/docs/air-quality-api";
+  $("dmc").textContent = "Medición DMC de " + (now.hour < 15 ? "ayer" : "hoy"); $("dmc").href = "https://climatologia.meteochile.gob.cl/application/diariob/radiacionIuvMaximoDiarioRed/" + d;   // el máximo del día se mide cerca de las 2 p. m.
   const data = saved && shape(saved);
   $("name").textContent = PLACE.name;
   for (const b of $("places").children) b.setAttribute("aria-pressed", b.dataset.id === PLACE.id);
