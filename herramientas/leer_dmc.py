@@ -1,10 +1,13 @@
-"""Lee el pronóstico y la medición UV de Rancagua en la Dirección Meteorológica de Chile y los deja en dmc.json.
+"""Lee las horas UV de cada lugar (Copernicus CAMS, por Open-Meteo.com, cielo despejado) y el pronóstico y la medición UV de Rancagua en la Dirección Meteorológica de Chile y los deja en dmc.json.
 Si una parte falla o viene rara, se conserva lo último bueno."""
 import datetime as dt, json, os, re, sys, urllib.request
 from zoneinfo import ZoneInfo
 
 PRON = "https://archivos.meteochile.gob.cl/portaldmc/meteochile/clima1/pronradUV.js"
 MED = "https://climatologia.meteochile.gob.cl/application/diariob/radiacionIuv10DiasPrevios/340045/%Y/%m/%d"
+LUGARES = {"caletones": (-34.11, -70.45), "colon": (-34.09, -70.45), "sewell": (-34.08, -70.38), "rancagua": (-34.17, -70.74)}
+HORAS = ("https://air-quality-api.open-meteo.com/v1/air-quality?latitude=" + ",".join(str(a) for a, _ in LUGARES.values()) + "&longitude=" + ",".join(str(b) for _, b in LUGARES.values())
+         + "&hourly=uv_index_clear_sky&forecast_days=5&timezone=America%2FSantiago&timeformat=unixtime")
 DIAS = ["lunes", "martes", "miercoles", "jueves", "viernes", "sabado", "domingo"]
 
 def bajar(url):
@@ -42,6 +45,17 @@ def medicion(html):
     if not salida: raise ValueError("medición con otro formato")
     return salida
 
+def horas(texto):
+    lista = json.loads(texto)
+    if len(lista) != len(LUGARES): raise ValueError("faltan lugares")
+    salida = {}
+    for lugar, d in zip(LUGARES, lista):
+        t, uv = d["hourly"]["time"], d["hourly"]["uv_index_clear_sky"]
+        while uv and uv[-1] is None: uv.pop()
+        if len(uv) < 48 or max(valido(x) for x in uv) < .5 or t[1] - t[0] != 3600: raise ValueError("horas con otro formato")
+        salida[lugar] = {"inicio": t[0], "uv": uv}
+    return salida
+
 def main():
     hoy = dt.datetime.now(ZoneInfo("America/Santiago")).date()
     ruta = "dmc.json"
@@ -52,9 +66,11 @@ def main():
         except Exception as e: fallas += 1; print(f"::warning::{clave}: {e}")
         desde = (hoy - dt.timedelta(10)).isoformat()
         datos[clave] = {k: v for k, v in sorted(datos[clave].items()) if k >= desde}
+    try: datos["horas"] = horas(bajar(HORAS))
+    except Exception as e: fallas += 1; print(f"::warning::horas: {e}")
     datos["fuente"] = "Dirección Meteorológica de Chile, estación Rancagua (340045)"
-    json.dump(datos, open(ruta, "w"), ensure_ascii=False, indent=1)
+    json.dump(datos, open(ruta, "w"), ensure_ascii=False, separators=(",", ":"))
     print(json.dumps(datos, ensure_ascii=False))
-    sys.exit(1 if fallas == 2 else 0)
+    sys.exit(1 if fallas == 3 else 0)
 
 if __name__ == "__main__": main()
