@@ -67,6 +67,7 @@ button:focus-visible{outline:3px solid #f5c33b;outline-offset:2px}
 .hero{height:clamp(220px,27vh,320px)}
 @media (max-height:1000px){.hero{height:clamp(220px,25.5vh,260px)}.tips{padding-block:7px}.tips li{padding-block:4.5px}}
 @media (max-height:820px){main .hero{height:184px}main .top{padding-top:9px}main .level{padding-bottom:9px}main .tips{padding-block:5px}main .tips li{padding-block:2.5px}}
+@media (min-height:1001px){.view:not([data-v=dial]) .days p:nth-child(n+4){display:none}}
 .dmc a:focus-visible{outline:3px solid #f5c33b;border-radius:12px}
 @media (max-height:820px){.dmc{margin-bottom:6px}.dmc a{padding:3px 12px}.dmc strong{font-size:15px}.dmc small{font-size:12px}}
 </style>
@@ -107,7 +108,7 @@ button:focus-visible{outline:3px solid #f5c33b;outline-offset:2px}
 <div class="days" id="days"></div></div>
 </div>
 </div>
-<footer class="src"><span id="fuente"></span><a id="credito" target="_blank" rel="noopener" href="https://archivos.meteochile.gob.cl/portaldmc/radiacionNew/radiacionMapa.php?reg=06">Oficial: Meteochile (DMC)</a></footer>
+<footer class="src"><span id="fuente"></span><a id="credito" target="_blank" rel="noopener" href="https://archivos.meteochile.gob.cl/portaldmc/radiacionNew/radiacionMapa.php?reg=06">Ver Meteochile</a></footer>
 <style>
 .src{margin:auto 20px 0;padding-top:6px;display:flex;justify-content:space-between;gap:12px;flex:none}
 .src>*{color:var(--soft);font-size:12px;line-height:32px;white-space:nowrap;text-underline-offset:3px}
@@ -138,19 +139,13 @@ const dayName = d => { const s = new Intl.DateTimeFormat("es-CL", { timeZone: "U
 const h12 = (h, min = "") => (h % 12 || 12) + min + (h % 24 < 12 ? "\u00a0a.\u00a0m." : "\u00a0p.\u00a0m.");   // siempre en 12 horas
 const fullDate = d => { const s = new Intl.DateTimeFormat("es-CL", { timeZone: "UTC", weekday: "long", day: "numeric", month: "long" }).format(new Date(d * 864e5)).replace(",", ""); return s[0].toUpperCase() + s.slice(1); };
 
-// Los datos vienen de CurrentUVIndex (NOAA) y, si falla y no hay nada guardado, de Copernicus (CAMS) a través de Open-Meteo. La última descarga queda guardada en el teléfono.
+// La forma del día por lugar viene de Copernicus (CAMS, por Open-Meteo.com) con cielo despejado y se ajusta al máximo que pronostica la DMC en Rancagua.
+// Una tarea de GitHub junta todo cada hora en dmc.json. La última descarga queda guardada en el teléfono.
 const PLACES = [{ id: "caletones", name: "Caletones", lat: "-34.11", lon: "-70.45" }, { id: "colon", name: "Colón", lat: "-34.09", lon: "-70.45" }, { id: "sewell", name: "Sewell", lat: "-34.08", lon: "-70.38" }, { id: "rancagua", name: "Rancagua", lat: "-34.17", lon: "-70.74" }];
 const store = { get: k => { try { return localStorage.getItem(k); } catch (e) { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} } };
 const find = id => PLACES.find(p => p.id === id);
 let PLACE = find(location.hash.slice(1)) || find(store.get("uv-lugar")) || PLACES[0];
 const get = async url => { const r = await fetch(url); if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); };
-const clean = list => { const l = list.filter(x => Number.isFinite(x[0]) && Number.isFinite(x[1])).sort((a, b) => a[0] - b[0]); if (!l.length) throw new Error("sin datos"); return l; };
-const download = async (old, PLACE) => {
-  try { const d = await get("https://currentuvindex.com/api/v1/uvi?latitude=" + PLACE.lat + "&longitude=" + PLACE.lon), l = clean([...(d.history || []), d.now, ...d.forecast].map(h => [Date.parse(h.time), h.uvi]));
-    return { at: Date.now(), main: true, list: [...(old && old.main ? old.list.filter(x => x[0] < l[0][0] && x[0] > Date.now() - 864e5) : []), ...l] }; }   // la fuente trae unas 7 h hacia atrás: la mañana se conserva
-  catch (e) { if (old && old.main && Date.now() - old.at < 864e5) return old;
-    const d = await get("https://air-quality-api.open-meteo.com/v1/air-quality?latitude=" + PLACE.lat + "&longitude=" + PLACE.lon + "&hourly=uv_index&forecast_days=5&timezone=America%2FSantiago&timeformat=unixtime"); return { at: Date.now(), main: false, list: clean(d.hourly.time.map((t, i) => [t * 1000, d.hourly.uv_index[i]])) }; }
-};
 const FMT = new Intl.DateTimeFormat("en-US", { timeZone: ZONE, year: "numeric", month: "numeric", day: "numeric", hour: "2-digit", hourCycle: "h23" });
 const shape = saved => {   // hoy, o mañana cuando hoy ya no queda radiación
   const days = new Map(), now = Date.now();
@@ -159,8 +154,16 @@ const shape = saved => {   // hoy, o mañana cuando hoy ya no queda radiación
   const peak = d => Math.round(Math.max(...days.get(d).map(x => x.uv)));
   return { at: Math.floor(saved.at / 36e5), day, top: days.get(day).reduce((a, b) => b.uv > a.uv ? b : a).h, hours: Array.from({ length: 15 }, (_, i) => Math.round((days.get(day).find(x => x.h === FIRST + i) || { uv: 0 }).uv)), days: [1, 2, 3, 4, 5, 6].filter(i => days.has(day + i) && days.get(day + i).some(x => x.h === 16)).map(i => peak(day + i)) };
 };
-const stored = p => { try { const x = JSON.parse(store.get("uv-" + p.id)); return x && x.list && x.list.length ? x : null; } catch (e) { return null; } };
-let saved = stored(PLACE);
+const dayOf = at => { const p = {}; for (const x of FMT.formatToParts(new Date(at))) p[x.type] = +x.value; return Date.UTC(p.year, p.month - 1, p.day) / 864e5; };
+let dmc = null; try { dmc = JSON.parse(store.get("uv-dmc")); } catch (e) {}
+const factors = d => {   // cuánto subir o bajar cada día para que Rancagua llegue justo al valor de la DMC
+  const top = new Map(), r = d.horas.rancagua; r.uv.forEach((uv, i) => { const k = dayOf((r.inicio + i * 3600) * 1e3); top.set(k, Math.max(top.get(k) || 0, uv)); });
+  const f = new Map(); let last = null; for (const k of [...top.keys()].sort((a, b) => a - b)) { const v = d.pronostico[iso(k)]; if (v > 0 && top.get(k) > 0) last = Math.min(1.6, Math.max(.6, v / top.get(k))); f.set(k, last); }
+  return f;   // después del último día de la DMC se mantiene el último ajuste
+};
+const build = p => { const h = dmc && dmc.horas && dmc.horas[p.id]; if (!h) return null; const f = factors(dmc); return { at: dmc.at || 0, adjusted: f.get(local().day) != null, list: h.uv.map((uv, i) => { const at = (h.inicio + i * 3600) * 1e3; return [at, uv * (f.get(dayOf(at)) || 1)]; }) }; };
+const iso = d => new Date(d * 864e5).toISOString().slice(0, 10);
+let saved = null;
 
 // El dial es una cara de reloj de 7 a 19 h: la aguja cae donde iría la de un reloj común. El color cambia de a poco con el UV.
 const RAMP = [[0, 0x4d, 0xb5, 0x8c], [2, 0x7f, 0xba, 0x6c], [4, 0xf5, 0xc3, 0x3b], [6.5, 0xf5, 0x8a, 0x2e], [9, 0xe2, 0x50, 0x3f], [11.5, 0xb6, 0x67, 0xd9], [16, 0x9a, 0x55, 0xd0]];
@@ -187,17 +190,9 @@ const drawDial = (data, live) => {
 };
 const show = v => { $("view").dataset.v = v; store.set("uv-vista", v); for (const b of $("seg").children) b.setAttribute("aria-pressed", b.dataset.v === v); };
 
-// Lo oficial: pronóstico (cielo despejado) y medición de la DMC en Rancagua. Una tarea de GitHub los lee cada hora y los deja en dmc.json.
-let dmc = null; try { dmc = JSON.parse(store.get("uv-dmc")); } catch (e) {}
-let dmcAt = 0;
-const loadDmc = async () => {
-  if (Date.now() - dmcAt < 9e5) return; dmcAt = Date.now();
-  for (const url of ["https://raw.githubusercontent.com/sebacarterp-creator/indice-uv/main/dmc.json", "dmc.json"]) try { const d = await get(url); if (d.pronostico && d.medicion) { dmc = d; store.set("uv-dmc", JSON.stringify(d)); return draw(); } } catch (e) {}
-  dmcAt = 0;
-};
-const iso = d => new Date(d * 864e5).toISOString().slice(0, 10);
+// Lo oficial: pronóstico (cielo despejado) y medición de la DMC en Rancagua.
 const drawDmc = (day, now, name) => {
-  const f = dmc && dmc.pronostico[iso(day)], past = [0, 1].filter(i => i || now.hour >= 15).map(i => [i, dmc && dmc.medicion[iso(now.day - i)]]).find(x => x[1] && (x[0] || x[1].completo));
+  const f = dmc && dmc.pronostico[iso(day)], past = [0, 1].filter(i => i || now.hour >= 15).map(i => [i, dmc && dmc.medicion[iso(now.day - i)]]).find(x => x[1] && (x[1].completo || x[0] && x[1].hora >= "12:00"));
   const fill = (id, label, uv, least, href) => { const a = $(id), n = uv == null ? null : Math.round(uv), v = el("strong"); if (n == null) v.append("Sin dato"); else v.append(dot(levelOf(n)), (least ? "Al menos " : "") + n + (least ? "" : " " + LEVELS[levelOf(n)])); a.replaceChildren(el("small", label), v); a.href = href; };
   $("oficial").hidden = f == null && !past; if ($("oficial").hidden) return;
   fill("dmc-hoy", "DMC Rancagua, " + name(day).toLowerCase(), f, false, "https://archivos.meteochile.gob.cl/portaldmc/radiacionNew/radiacionMapa.php?reg=06");
@@ -205,8 +200,8 @@ const drawDmc = (day, now, name) => {
 };
 
 const draw = () => {
-  const now = local(), main = !saved || saved.main;
-  $("fuente").textContent = "Hora a hora: " + (main ? "CurrentUVIndex" : "Copernicus");
+  const now = local();
+  $("fuente").textContent = "Base Open-Meteo" + (saved && saved.adjusted ? ", ajustada a Meteochile" : "");
   const data = saved && shape(saved);
   $("name").textContent = PLACE.name;
   for (const b of $("places").children) b.setAttribute("aria-pressed", b.dataset.id === PLACE.id);
@@ -231,14 +226,18 @@ const draw = () => {
   drawDial(data, diff === 0);
   $("days").replaceChildren(...data.days.map((n, i) => { const row = el("p"), right = el("span"); right.append(dot(levelOf(n)), el("b", LEVELS[levelOf(n)]), el("strong", n)); row.append(el("span", name(data.day + 1 + i)), right); return row; }));
 };
+let trying = 0;
 const update = async () => {
-  const at = PLACE; draw(); loadDmc();
-  if (saved && Date.now() - saved.at < 18e5) return;
+  saved = build(PLACE); draw();
+  if (saved && Date.now() - saved.at < 9e5 || Date.now() - trying < 1e4) return; trying = Date.now();
   if (!saved) $("msg").textContent = "Buscando los datos del día…";
-  try { const fresh = await download(saved, at); store.set("uv-" + at.id, JSON.stringify(fresh)); if (at === PLACE) { saved = fresh; draw(); } }
-  catch (e) { if (at === PLACE && !saved) $("msg").textContent = "No pude cargar los datos. Revisa tu conexión a internet y vuelve a abrir la página."; }
+  for (const url of ["https://raw.githubusercontent.com/sebacarterp-creator/indice-uv/main/dmc.json", "dmc.json"]) try {
+    const d = await get(url); if (!d.pronostico || !d.medicion || !d.horas) continue;
+    dmc = { ...d, at: Date.now() }; store.set("uv-dmc", JSON.stringify(dmc)); saved = build(PLACE); return draw();
+  } catch (e) {}
+  trying = 0; if (!saved) $("msg").textContent = "No pude cargar los datos. Revisa tu conexión a internet y vuelve a abrir la página.";
 };
-const choose = p => { PLACE = p; saved = stored(p); store.set("uv-lugar", p.id); update(); };
+const choose = p => { PLACE = p; store.set("uv-lugar", p.id); update(); };
 $("places").append(...PLACES.map(p => { const b = el("button", p.name); b.type = "button"; b.id = "lugar-" + p.id; b.dataset.id = p.id; b.addEventListener("click", () => { history.replaceState(null, "", "#" + p.id); choose(p); }); return b; }));
 addEventListener("hashchange", () => { const p = find(location.hash.slice(1)); if (p) choose(p); });
 document.addEventListener("visibilitychange", () => { if (!document.hidden) update(); });
