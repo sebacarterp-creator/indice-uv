@@ -176,7 +176,7 @@ const show = v => { $("view").dataset.v = v; store.set("uv-vista", v); for (cons
 
 const draw = () => {
   const now = local(), main = !saved || saved.main, d = new Date((now.day - (now.hour < 15 ? 1 : 0)) * 864e5).toISOString().slice(0, 10).replace(/-/g, "/");
-  $("fuente").textContent = "Pronóstico: " + (main ? "CurrentUVIndex (NOAA)" : "Copernicus / Open-Meteo"); $("fuente").href = main ? "https://currentuvindex.com" : "https://open-meteo.com/en/docs/air-quality-api";
+  $("fuente").textContent = "Pronóstico: " + (main ? "CurrentUVIndex (NOAA)" : "Copernicus / Open-Meteo"); $("fuente").href = main ? "https://currentuvindex.com/data" : "https://open-meteo.com/en/docs/air-quality-api";
   $("dmc").textContent = "Medición DMC de " + (now.hour < 15 ? "ayer" : "hoy"); $("dmc").href = "https://climatologia.meteochile.gob.cl/application/diariob/radiacionIuvMaximoDiarioRed/" + d;   // el máximo del día se mide cerca de las 2 p. m.
   const data = saved && shape(saved);
   $("name").textContent = PLACE.name;
