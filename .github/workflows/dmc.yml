@@ -1,19 +1,24 @@
 name: Datos DMC
 on:
   workflow_dispatch:
+  schedule:
+    - cron: '17 3,9-23 * * *'   # cada hora durante el día en Chile
   push:
-    paths: ['.github/workflows/dmc.yml']
+    paths: ['.github/workflows/dmc.yml', 'herramientas/**']
+permissions:
+  contents: write
+concurrency: datos-dmc
 jobs:
   leer:
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
+      - uses: actions/checkout@v4
+      - run: python3 herramientas/leer_dmc.py
       - run: |
-          D=$(TZ=America/Santiago date +%Y/%m/%d)
-          B=https://archivos.meteochile.gob.cl/portaldmc/radiacionNew
-          curl -sS -m 40 -D h1 -o a.html "$B/radiacionMapa.php?reg=06"
-          curl -sS -m 40 -D h2 -o b.html "$B/pronostico_radiacion.php"
-          curl -sS -m 40 -o c.html "https://climatologia.meteochile.gob.cl/application/diariob/radiacionIuv10DiasPrevios/340045/$D"
-          grep -n -i "SCRG\|PICHIL" a.html | cut -c1-400
-          grep -n -i "fechasUV\|pronosticosUV" a.html | head -8 | cut -c1-300
-          echo "=== MED"; sed -n '1851,2060p' c.html | grep -v '^\s*$'
-          echo "=== OBS"; grep -n -A6 "Observado" c.html | cut -c1-300
+          git add dmc.json
+          git diff --cached --quiet && exit 0
+          git config user.name "datos-dmc"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -qm "Datos DMC $(TZ=America/Santiago date '+%d-%m %H:%M')"
+          git pull -q --rebase origin main && git push -q origin HEAD:main
