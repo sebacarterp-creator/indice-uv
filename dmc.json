@@ -1,0 +1,60 @@
+{
+ "pronostico": {
+  "2026-12-27": 12.83,
+  "2026-12-28": 12.96,
+  "2026-12-29": 12.83
+ },
+ "medicion": {
+  "2026-12-18": {
+   "uv": 13.6,
+   "hora": "12:40",
+   "completo": false
+  },
+  "2026-12-19": {
+   "uv": 9.0,
+   "hora": "15:45",
+   "completo": true
+  },
+  "2026-12-20": {
+   "uv": 5.5,
+   "hora": "12:15",
+   "completo": true
+  },
+  "2026-12-21": {
+   "uv": 8.1,
+   "hora": "13:15",
+   "completo": false
+  },
+  "2026-12-22": {
+   "uv": 10.4,
+   "hora": "14:45",
+   "completo": true
+  },
+  "2026-12-23": {
+   "uv": 4.8,
+   "hora": "11:30",
+   "completo": true
+  },
+  "2026-12-24": {
+   "uv": 14.8,
+   "hora": "12:55",
+   "completo": false
+  },
+  "2026-12-25": {
+   "uv": 15.3,
+   "hora": "13:30",
+   "completo": true
+  },
+  "2026-12-26": {
+   "uv": 15.2,
+   "hora": "13:40",
+   "completo": true
+  },
+  "2026-12-27": {
+   "uv": 1.4,
+   "hora": "08:40",
+   "completo": false
+  }
+ },
+ "fuente": "Dirección Meteorológica de Chile, estación Rancagua (340045)"
+}
