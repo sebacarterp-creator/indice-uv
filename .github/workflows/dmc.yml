@@ -13,7 +13,7 @@ jobs:
           curl -sS -m 40 -D h1 -o a.html "$B/radiacionMapa.php?reg=06"
           curl -sS -m 40 -D h2 -o b.html "$B/pronostico_radiacion.php"
           curl -sS -m 40 -o c.html "https://climatologia.meteochile.gob.cl/application/diariob/radiacionIuv10DiasPrevios/340045/$D"
-          cat h1 h2; file *.html
-          echo "=== MAPA"; sed -n '1,375p;405,900p' a.html | grep -v '^\s*$' | cut -c1-260
-          echo "=== PRON"; sed -n '1,30p' b.html | cut -c1-200; grep -n -i 'para el\|diciembre\|despejado\|<h' b.html | cut -c1-300
-          echo "=== MED"; sed -n '1851,1960p;2200,2300p;2328,2400p' c.html | grep -v '^\s*$' | cut -c1-200
+          grep -n -i "SCRG\|PICHIL" a.html | cut -c1-400
+          grep -n -i "fechasUV\|pronosticosUV" a.html | head -8 | cut -c1-300
+          echo "=== MED"; sed -n '1851,2060p' c.html | grep -v '^\s*$'
+          echo "=== OBS"; grep -n -A6 "Observado" c.html | cut -c1-300
