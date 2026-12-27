@@ -57,6 +57,19 @@ button:focus-visible{outline:3px solid #f5c33b;outline-offset:2px}
 <p class="msg" id="msg">Buscando los datos del día…</p>
 <div id="data" hidden style="display:flex;flex-direction:column;flex:1">
 <p class="old" id="old" hidden></p>
+<div class="dmc" id="oficial" hidden><a id="dmc-hoy" target="_blank" rel="noopener"></a><a id="dmc-med" target="_blank" rel="noopener"></a></div>
+<style>
+.dmc{display:grid;grid-template-columns:1fr 1fr;margin:0 20px 8px;border:1.5px solid #8fc0ea;border-radius:14px;flex:none}
+.dmc a{color:#fff;text-decoration:none;padding:6px 14px;display:flex;flex-direction:column;line-height:1.3}
+.dmc a+a{border-left:1px solid #8fc0ea80}
+.dmc small{font-size:13px;color:var(--soft);white-space:nowrap}
+.dmc strong{font-size:17px;display:flex;align-items:center;gap:8px;white-space:nowrap}
+.hero{height:clamp(220px,27vh,320px)}
+@media (max-height:1000px){.hero{height:clamp(220px,25.5vh,260px)}.tips{padding-block:7px}.tips li{padding-block:4.5px}}
+@media (max-height:820px){main .hero{height:182px}main .tips{padding-block:5px}main .tips li{padding-block:2.5px}}
+.dmc a:focus-visible{outline:3px solid #f5c33b;border-radius:12px}
+@media (max-height:820px){.dmc{margin-bottom:6px}.dmc a{padding:3px 12px}.dmc strong{font-size:15px}.dmc small{font-size:12px}}
+</style>
 <ul class="tips" id="tips"></ul>
 <div class="pick"><h2>Por hora</h2><div class="seg" id="seg" role="group" aria-label="Tipo de gráfico"><button type="button" id="ver-barras" data-v="barras">Barras</button><button type="button" id="ver-dial" data-v="dial">Dial</button></div></div>
 <style>
@@ -94,14 +107,14 @@ button:focus-visible{outline:3px solid #f5c33b;outline-offset:2px}
 <div class="days" id="days"></div></div>
 </div>
 </div>
-<footer class="src"><a id="fuente" target="_blank" rel="noopener"></a><a id="dmc" target="_blank" rel="noopener"></a></footer>
+<footer class="src"><a id="fuente" target="_blank" rel="noopener"></a><span id="credito">Oficial: Meteochile (DMC)</span></footer>
 <style>
 .src{margin:auto 20px 0;padding-top:6px;display:flex;justify-content:space-between;gap:12px;flex:none}
-.src a{color:var(--soft);font-size:12px;line-height:32px;white-space:nowrap;text-underline-offset:3px}
+.src>*{color:var(--soft);font-size:12px;line-height:32px;white-space:nowrap;text-underline-offset:3px}
 main{padding-bottom:4px}
-@media (max-height:1000px){.src{padding-top:0}.src a{line-height:24px}.pick{margin-top:8px}.view:not([data-v=dial]) .bars{height:132px}.view h2{margin-top:8px}.view .days p{padding-block:5px}}
-@media (max-height:820px){.src{padding-top:0}.src a{line-height:26px;font-size:11.5px}main{padding-bottom:0}.view:not([data-v=dial]) .bars{height:108px}.pick{margin-top:7px}.view .days p{padding-block:4px}}
-@media (max-width:420px){.src{gap:8px}.src a{font-size:11px;letter-spacing:-.1px}}
+@media (max-height:1000px){.src{padding-top:0}.src>*{line-height:24px}.pick{margin-top:8px}.view:not([data-v=dial]) .bars{height:132px}.view h2{margin-top:8px}.view .days p{padding-block:5px}}
+@media (max-height:820px){.src{padding-top:0}.src>*{line-height:26px;font-size:11.5px}main{padding-bottom:0}.view:not([data-v=dial]) .bars{height:108px}.pick{margin-top:7px}.view .days p{padding-block:4px}}
+@media (max-width:420px){.src{gap:8px}.src>*{font-size:11px;letter-spacing:-.1px}}
 </style>
 </main>
 <script>
@@ -174,10 +187,26 @@ const drawDial = (data, live) => {
 };
 const show = v => { $("view").dataset.v = v; store.set("uv-vista", v); for (const b of $("seg").children) b.setAttribute("aria-pressed", b.dataset.v === v); };
 
+// Lo oficial: pronóstico (cielo despejado) y medición de la DMC en Rancagua. Una tarea de GitHub los lee cada hora y los deja en dmc.json.
+let dmc = null; try { dmc = JSON.parse(store.get("uv-dmc")); } catch (e) {}
+let dmcAt = 0;
+const loadDmc = async () => {
+  if (Date.now() - dmcAt < 9e5) return; dmcAt = Date.now();
+  for (const url of ["https://raw.githubusercontent.com/sebacarterp-creator/indice-uv/main/dmc.json", "dmc.json"]) try { const d = await get(url); if (d.pronostico && d.medicion) { dmc = d; store.set("uv-dmc", JSON.stringify(d)); return draw(); } } catch (e) {}
+  dmcAt = 0;
+};
+const iso = d => new Date(d * 864e5).toISOString().slice(0, 10);
+const drawDmc = (day, now, name) => {
+  const f = dmc && dmc.pronostico[iso(day)], past = [0, 1].filter(i => i || now.hour >= 15).map(i => [i, dmc && dmc.medicion[iso(now.day - i)]]).find(x => x[1] && (x[0] || x[1].completo));
+  const fill = (id, label, uv, least, href) => { const a = $(id), n = uv == null ? null : Math.round(uv), v = el("strong"); if (n == null) v.append("Sin dato"); else v.append(dot(levelOf(n)), (least ? "Al menos " : "") + n + (least ? "" : " " + LEVELS[levelOf(n)])); a.replaceChildren(el("small", label), v); a.href = href; };
+  $("oficial").hidden = f == null && !past; if ($("oficial").hidden) return;
+  fill("dmc-hoy", "DMC Rancagua, " + name(day).toLowerCase(), f, false, "https://archivos.meteochile.gob.cl/portaldmc/radiacionNew/radiacionMapa.php?reg=06");
+  fill("dmc-med", "Medido " + (past && !past[0] ? "hoy" : "ayer"), past && past[1].uv, past && !past[1].completo, "https://climatologia.meteochile.gob.cl/application/diariob/radiacionIuv10DiasPrevios/340045/" + iso(now.day).replace(/-/g, "/"));
+};
+
 const draw = () => {
-  const now = local(), main = !saved || saved.main, d = new Date((now.day - (now.hour < 15 ? 1 : 0)) * 864e5).toISOString().slice(0, 10).replace(/-/g, "/");
-  $("fuente").textContent = "Pronóstico: " + (main ? "CurrentUVIndex (NOAA)" : "Copernicus / Open-Meteo"); $("fuente").href = main ? "https://currentuvindex.com/data" : "https://open-meteo.com/en/docs/air-quality-api";
-  $("dmc").textContent = "Medición DMC de " + (now.hour < 15 ? "ayer" : "hoy"); $("dmc").href = "https://climatologia.meteochile.gob.cl/application/diariob/radiacionIuvMaximoDiarioRed/" + d;   // el máximo del día se mide cerca de las 2 p. m.
+  const now = local(), main = !saved || saved.main;
+  $("fuente").textContent = "Por hora: " + (main ? "CurrentUVIndex (NOAA)" : "Copernicus / Open-Meteo"); $("fuente").href = main ? "https://currentuvindex.com/data" : "https://open-meteo.com/en/docs/air-quality-api";
   const data = saved && shape(saved);
   $("name").textContent = PLACE.name;
   for (const b of $("places").children) b.setAttribute("aria-pressed", b.dataset.id === PLACE.id);
@@ -189,6 +218,7 @@ const draw = () => {
   $("when").textContent = (diff === 0 ? "Máximo" : name(data.day)) + ", " + h12(peak, ":00");
   $("date").textContent = fullDate(data.day);
   $("max").textContent = max; $("level").replaceChildren(dot(level), document.createTextNode(LEVELS[level]));
+  drawDmc(data.day, now, name);
   $("old").hidden = diff >= 0 && age < 3;
   $("old").textContent = diff < 0 ? "Datos del " + dayName(data.day).toLowerCase() + ". Revisa tu conexión a internet." : "Datos de hace " + age + " h.";
   const strong = data.hours.map((n, i) => n >= 3 ? FIRST + i : null).filter(h => h != null);
@@ -202,7 +232,7 @@ const draw = () => {
   $("days").replaceChildren(...data.days.map((n, i) => { const row = el("p"), right = el("span"); right.append(dot(levelOf(n)), el("b", LEVELS[levelOf(n)]), el("strong", n)); row.append(el("span", name(data.day + 1 + i)), right); return row; }));
 };
 const update = async () => {
-  const at = PLACE; draw();
+  const at = PLACE; draw(); loadDmc();
   if (saved && Date.now() - saved.at < 18e5) return;
   if (!saved) $("msg").textContent = "Buscando los datos del día…";
   try { const fresh = await download(saved, at); store.set("uv-" + at.id, JSON.stringify(fresh)); if (at === PLACE) { saved = fresh; draw(); } }
