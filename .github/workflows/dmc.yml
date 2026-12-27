@@ -1,0 +1,16 @@
+name: Datos DMC
+on:
+  workflow_dispatch:
+  push:
+    paths: ['.github/workflows/dmc.yml']
+jobs:
+  leer:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          D=$(TZ=America/Santiago date +%Y/%m/%d)
+          B=https://archivos.meteochile.gob.cl/portaldmc/radiacionNew
+          for u in "$B/radiacionMapa.php?reg=06" "$B/pronostico_radiacion.php" "https://climatologia.meteochile.gob.cl/application/diariob/radiacionIuv10DiasPrevios/340045/$D"; do
+            echo "=== $u"; curl -sS -m 40 -w '\nHTTP %{http_code}\n' -o p.html "$u" || true; wc -c p.html
+            grep -n -i -A12 -B12 'rancagua' p.html | cut -c1-400 | head -150
+          done
