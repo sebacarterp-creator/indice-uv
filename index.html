@@ -107,7 +107,7 @@ button:focus-visible{outline:3px solid #f5c33b;outline-offset:2px}
 <div class="days" id="days"></div></div>
 </div>
 </div>
-<footer class="src"><a id="fuente" target="_blank" rel="noopener"></a><span id="credito">Oficial: Meteochile (DMC)</span></footer>
+<footer class="src"><span id="fuente"></span><a id="credito" target="_blank" rel="noopener" href="https://archivos.meteochile.gob.cl/portaldmc/radiacionNew/radiacionMapa.php?reg=06">Oficial: Meteochile (DMC)</a></footer>
 <style>
 .src{margin:auto 20px 0;padding-top:6px;display:flex;justify-content:space-between;gap:12px;flex:none}
 .src>*{color:var(--soft);font-size:12px;line-height:32px;white-space:nowrap;text-underline-offset:3px}
@@ -206,7 +206,7 @@ const drawDmc = (day, now, name) => {
 
 const draw = () => {
   const now = local(), main = !saved || saved.main;
-  $("fuente").textContent = "Por hora: " + (main ? "CurrentUVIndex (NOAA)" : "Copernicus / Open-Meteo"); $("fuente").href = main ? "https://currentuvindex.com/data" : "https://open-meteo.com/en/docs/air-quality-api";
+  $("fuente").textContent = "Estimación por hora: " + (main ? "CurrentUVIndex" : "Copernicus");
   const data = saved && shape(saved);
   $("name").textContent = PLACE.name;
   for (const b of $("places").children) b.setAttribute("aria-pressed", b.dataset.id === PLACE.id);
